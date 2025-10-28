@@ -1,0 +1,401 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>GATO FUTURISTA</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap');
+
+body {
+	background: radial-gradient(circle at center, #0a0a0f, #000);
+	color: #0ff;
+	font-family: 'Orbitron', sans-serif;
+	width: 960px;
+	margin: 0 auto;
+	text-align: center;
+	padding-top: 20px;
+}
+
+h1 {
+	text-shadow: 0 0 20px #0ff, 0 0 40px #0ff;
+	font-size: 36px;
+	margin-bottom: 10px;
+}
+
+#scoreboard {
+	display: flex;
+	justify-content: center;
+	gap: 50px;
+	margin-bottom: 20px;
+	font-size: 20px;
+}
+
+.score {
+	padding: 10px 25px;
+	border: 2px solid #0ff;
+	border-radius: 10px;
+	box-shadow: 0 0 20px #0ff;
+	background: rgba(0, 255, 255, 0.1);
+}
+
+#miCanvas {
+	border: solid 3px cyan;
+	background: linear-gradient(135deg, #002f2f, #004f4f);
+	box-shadow: 0 0 40px cyan;
+	transition: 0.3s;
+}
+
+#miCanvas:hover {
+	box-shadow: 0 0 80px #00ffff;
+}
+
+#botonReiniciar {
+	margin-top: 15px;
+	padding: 12px 30px;
+	font-size: 18px;
+	color: #fff;
+	background: linear-gradient(90deg, #0ff, #00f, #0ff);
+	border: none;
+	border-radius: 8px;
+	cursor: pointer;
+	text-shadow: 0 0 10px #000;
+	box-shadow: 0 0 20px #00ffff;
+	transition: all 0.3s ease;
+}
+
+#botonReiniciar:hover {
+	transform: scale(1.1);
+	box-shadow: 0 0 40px #0ff;
+}
+
+select {
+	margin-top: 20px;
+	padding: 10px;
+	font-size: 16px;
+	background: #000;
+	color: #0ff;
+	border: 2px solid #0ff;
+	border-radius: 8px;
+	box-shadow: 0 0 15px #0ff;
+	font-family: 'Orbitron', sans-serif;
+}
+</style>
+
+<script>
+var ctx, canvas;
+var fichas_array = [];
+var COLUMNAS = 3;
+var RENGLONES = 3;
+var fichas_X = 0;
+var fichas_O = 0;
+var tiradas = 0;
+var gameOver = false;
+var largo = 120;
+var puntosJugador = 0;
+var puntosMaquina = 0;
+var dificultad = "dificil";
+
+function Ficha(x,y,w,h,i,ren,col){
+	this.x = x;
+	this.y = y;
+	this.w = w;
+	this.h = h;
+	this.i = i;
+	this.ren = ren;
+	this.col = col;
+	this.peso = 0;
+	this.valor = "";
+	this.pinta = pintaFicha;	
+}
+function pintaFicha(valor){
+	this.valor = valor;
+	ctx.font = "bold 100px Orbitron";
+	ctx.shadowColor = "#0ff";
+	ctx.shadowBlur = 20;
+	ctx.fillStyle = valor === "X" ? "#0ff" : "#f0f";
+	ctx.fillText(valor, this.x+30, this.y+100, this.w, this.h);
+	ctx.shadowBlur = 0;
+}
+
+function gato(){
+	ctx.fillStyle = "#001f1f";	
+	ctx.strokeStyle = "#0ff";
+	ctx.lineWidth = 10;
+	ctx.beginPath();
+	ctx.moveTo(410,20); ctx.lineTo(410,420); ctx.stroke();
+	ctx.beginPath();
+	ctx.moveTo(550,20); ctx.lineTo(550,420); ctx.stroke();
+	ctx.beginPath();
+	ctx.moveTo(280,150); ctx.lineTo(680,150); ctx.stroke();
+	ctx.beginPath();
+	ctx.moveTo(280,290); ctx.lineTo(680,290); ctx.stroke();
+
+	fichas_array = [];
+	let i = 0;
+	for (let r = 0; r < RENGLONES; r++) {
+		for (let c = 0; c < COLUMNAS; c++) {
+			fichas_array.push(new Ficha(280 + 140*c, 20 + 140*r, largo, largo, i, r, c));
+			i++;
+		}
+	}
+}
+
+function mensaje(cadena){
+	ctx.clearRect(0,420,canvas.width,100);
+	ctx.font = "bold 40px Orbitron";
+	ctx.fillStyle = "#0ff";
+	ctx.shadowColor = "#0ff";
+	ctx.shadowBlur = 20;
+	var lon = (canvas.width-(20*cadena.length))/2;
+	ctx.fillText(cadena,lon,470);	
+	ctx.shadowBlur = 0;
+}
+
+function ajustar(xx, yy){
+	var posCanvas = canvas.getBoundingClientRect();
+	return {x: xx - posCanvas.left, y: yy - posCanvas.top};
+}
+
+function pesoFicha(i, fichas_O, fichas_X){
+	let ficha = fichas_array[i];
+	if(ficha.valor==""){
+		if(fichas_O == 2 && fichas_X == 0) ficha.peso += 10;
+		else if(fichas_O == 0 && fichas_X == 2) ficha.peso += 6;
+		else if(fichas_O == 1 && fichas_X == 0) ficha.peso += 3;
+		else ficha.peso += 1;
+	} else ficha.peso = 0;
+}
+
+function verificaFin(O,X){
+	if(X==3){
+		mensaje("🎉 ¡GANASTE!");
+		puntosJugador++;
+		actualizarPuntaje();
+		gameOver = true;
+		canvas.removeEventListener("click",selecciona,false);
+		return true;
+	}
+	if(O==3){
+		mensaje("💀 La máquina ganó");
+		puntosMaquina++;
+		actualizarPuntaje();
+		gameOver = true;
+		canvas.removeEventListener("click",selecciona,false);
+		return true;
+	}
+	return false;
+}
+
+function buscaFicha(ren, col){
+	return fichas_array.find(f => f.ren === ren && f.col === col);
+}
+
+function selecciona(e){
+	if(gameOver) return;
+	var pos = ajustar(e.clientX, e.clientY);
+	var x = pos.x, y = pos.y;
+	for(var i=0; i<fichas_array.length; i++){
+		var ficha = fichas_array[i];
+		if((x>ficha.x)&&(x < ficha.x + ficha.w)&&(y>ficha.y)&&(y<ficha.y+ficha.h)){
+			if(ficha.valor==""){
+				tiradas++;
+				ficha.pinta("X");
+				revisarEstado();
+				if(!gameOver) {
+					mensaje("🤖 Pensando...");
+					setTimeout(tiraMaquina,800);
+				}
+				return;
+			}
+		}
+	}
+}
+
+function revisarEstado(){
+	verificaRenglones(false);
+	verificaColumnas(false);
+	verificaDiagonal1(false);
+	verificaDiagonal2(false);
+	if(!gameOver && tiradas>=9){
+		mensaje("😺 ¡Empate!");
+		gameOver = true;
+		canvas.removeEventListener("click",selecciona,false);
+	}
+}
+
+function verificaRenglones(calculaPeso){
+	for(i=0; i<RENGLONES && !gameOver; i++){
+		fichas_X = 0; fichas_O = 0;
+		for(j=0; j<COLUMNAS; j++){
+			let ficha = buscaFicha(i,j);
+			if(ficha.valor=="X") fichas_X++;
+			if(ficha.valor=="O") fichas_O++;
+		}
+		if(calculaPeso){
+			for(j=0; j<COLUMNAS; j++){
+				let ficha = buscaFicha(i,j);
+				pesoFicha(ficha.i, fichas_O, fichas_X);	
+			}
+		}
+		if(verificaFin(fichas_O, fichas_X)) return;
+	}
+}
+
+function verificaColumnas(calculaPeso){
+	for(j=0; j<COLUMNAS && !gameOver; j++){
+		fichas_X = 0; fichas_O = 0;
+		for(i=0; i<RENGLONES; i++){
+			let ficha = buscaFicha(i,j);
+			if(ficha.valor=="X") fichas_X++;
+			if(ficha.valor=="O") fichas_O++;
+		}
+		if(calculaPeso){
+			for(i=0; i<RENGLONES; i++){
+				let ficha = buscaFicha(i,j);
+				pesoFicha(ficha.i, fichas_O, fichas_X);	
+			}
+		}
+		if(verificaFin(fichas_O, fichas_X)) return;
+	}
+}
+
+function verificaDiagonal1(calculaPeso){
+	fichas_X = 0; fichas_O = 0;
+	for(i=0; i<RENGLONES; i++){
+		let ficha = buscaFicha(i,i);
+		if(ficha.valor=="X") fichas_X++;
+		if(ficha.valor=="O") fichas_O++;
+	}
+	if(calculaPeso){
+		for(i=0; i<RENGLONES; i++){
+			let ficha = buscaFicha(i,i);
+			pesoFicha(ficha.i, fichas_O, fichas_X);
+		}
+	}
+	verificaFin(fichas_O, fichas_X);
+}
+
+function verificaDiagonal2(calculaPeso){
+	fichas_X = 0; fichas_O = 0;
+	j = 2;
+	for(i=0; i<RENGLONES; i++){
+		let ficha = buscaFicha(i,j);
+		if(ficha.valor=="X") fichas_X++;
+		if(ficha.valor=="O") fichas_O++;
+		j--;
+	}
+	if(calculaPeso){
+		j = 2;
+		for(i=0; i<RENGLONES; i++){
+			let ficha = buscaFicha(i,j);
+			pesoFicha(ficha.i, fichas_O, fichas_X);
+			j--;
+		}
+	}
+	verificaFin(fichas_O, fichas_X);
+}
+
+function tiraMaquina(){
+	if(gameOver) return;
+	tiradas++;
+	let ficha;
+	if(dificultad === "facil"){
+		let vacias = fichas_array.filter(f=>f.valor=="");
+		ficha = vacias[Math.floor(Math.random()*vacias.length)];
+	}
+	else if(dificultad === "media"){
+		if(Math.random()<0.5){
+			let vacias = fichas_array.filter(f=>f.valor=="");
+			ficha = vacias[Math.floor(Math.random()*vacias.length)];
+		}else{
+			ficha = mejorMovimiento();
+		}
+	}
+	else{
+		ficha = mejorMovimiento();
+	}
+	if(ficha){
+		ficha.pinta("O");
+		revisarEstado();
+	}
+	if(!gameOver){
+		mensaje("✨ Tu turno ✨");
+	}
+}
+
+function mejorMovimiento(){
+	fichas_array.forEach(f=>f.peso=0);
+	verificaRenglones(true);
+	verificaColumnas(true);
+	verificaDiagonal1(true);
+	verificaDiagonal2(true);
+	let mejorJugada = 0, ii = 0;
+	for(let i=0;i<fichas_array.length;i++){
+		if(fichas_array[i].peso>mejorJugada){
+			mejorJugada=fichas_array[i].peso;
+			ii=i;
+		}
+	}
+	return fichas_array[ii];
+}
+
+function reiniciarJuego(){
+	ctx.clearRect(0,0,canvas.width,canvas.height);
+	fichas_array = [];
+	fichas_X = fichas_O = 0;
+	tiradas = 0;
+	gameOver = false;
+	gato();
+	mensaje("Tu turno");
+	canvas.addEventListener("click",selecciona,false);
+}
+
+function actualizarPuntaje(){
+	document.getElementById("puntosJugador").textContent = puntosJugador;
+	document.getElementById("puntosMaquina").textContent = puntosMaquina;
+}
+
+function cambiarDificultad(sel){
+	dificultad = sel.value;
+	reiniciarJuego();
+	mensaje("Modo: " + dificultad.toUpperCase());
+}
+
+window.onload = function(){
+	canvas = document.getElementById("miCanvas");
+	if(canvas && canvas.getContext){
+		ctx = canvas.getContext("2d");
+		if(ctx){
+			gato();
+			mensaje("Tu turno");
+			canvas.addEventListener("click",selecciona,false);
+			actualizarPuntaje();
+		}
+	}
+}
+</script>
+</head>
+
+<body>
+<h1>🎮 GATO FUTURISTA</h1>
+
+<div id="scoreboard">
+	<div class="score">Jugador 🧑‍🚀: <span id="puntosJugador">0</span></div>
+	<div class="score">Máquina 🤖: <span id="puntosMaquina">0</span></div>
+</div>
+
+<select onchange="cambiarDificultad(this)">
+	<option value="facil">🟢 Fácil</option>
+	<option value="media">🟡 Medio</option>
+	<option value="dificil" selected>🔴 Difícil</option>
+</select>
+
+<canvas id="miCanvas" width="960" height="500">
+Tu navegador no soporta CANVAS
+</canvas>
+
+<br>
+<button id="botonReiniciar" onclick="reiniciarJuego()">🔄 Reiniciar ronda</button>
+
+</body>
+</html>
